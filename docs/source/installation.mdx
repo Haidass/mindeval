@@ -1,0 +1,103 @@
+# Installation
+
+Lighteval can be installed from PyPI or from source. This guide covers all installation options and dependencies.
+
+## System Requirements
+
+- **Python**: 3.10 or higher
+- **PyTorch**: 2.0 or higher (but less than 3.0)
+- **CUDA**: Optional, for GPU acceleration
+
+## From PyPI
+
+The simplest way to install Lighteval is from PyPI:
+
+```bash
+pip install lighteval
+```
+
+This installs the core package with all essential dependencies for basic evaluation tasks.
+
+## From Source
+
+Source installation is recommended for developers who want to contribute to Lighteval or need the latest features:
+
+```bash
+git clone https://github.com/huggingface/lighteval.git
+cd lighteval
+pip install -e .
+```
+
+## Optional Dependencies (Extras)
+
+Lighteval provides several optional dependency groups that you can install based on your needs. Use the format `pip install lighteval[<group>]` or `pip install -e .[<group>]` for source installation.
+
+### Backend Extras
+
+| Extra | Description | Dependencies |
+|-------|-------------|--------------|
+| `vllm` | Use VLLM as backend for high-performance inference | vllm>=0.10.0, ray, more_itertools |
+| `tgi` | Use Text Generation Inference API | text-generation>=0.6.0 |
+| `litellm` | Use LiteLLM for unified API access | litellm, diskcache |
+| `optimum` | Use Optimum for optimized models | optimum==1.12.0 |
+| `quantization` | Evaluate quantized models | bitsandbytes>=0.41.0, auto-gptq>=0.4.2 |
+| `adapters` | Evaluate adapter models (PEFT, Delta) | peft==0.3.0 |
+| `nanotron` | Evaluate Nanotron models | nanotron, tensorboardX |
+| `megatron` | 通过 MindSpeed-LLM 评测原生 Megatron checkpoint | numpy==1.26.0 |
+
+### 昇腾 NPU / MindSpeed Megatron
+
+Megatron 后端是 `cerottas/lighteval_mindspeed` fork 面向昇腾 NPU 的源码功能，
+应从源码安装：
+
+```bash
+git clone https://github.com/cerottas/lighteval_mindspeed.git
+cd lighteval_mindspeed
+pip install -e ".[megatron]"
+```
+
+`megatron` extra 的真实作用仅是锁定 `numpy==1.26.0`。它不会安装 CANN、
+PyTorch/torch-npu、MindSpeed Core、MindSpeed-LLM，也不会安装 MindSpeed-LLM
+bundled 的 Megatron Core。因此，干净机器不能仅执行这一条 pip 命令就开始
+NPU 评测；必须先按匹配的兼容性矩阵准备外部运行栈。
+
+| 组件 | 支持版本或匹配关系 |
+|------|--------------------|
+| CANN | 使用与 torch-npu、MindSpeed 发行组合匹配的版本 |
+| PyTorch | 使用与所选 torch-npu 匹配的版本 |
+| torch-npu | 同时匹配 PyTorch 与 CANN |
+| MindSpeed Core | 使用与所选 MindSpeed-LLM 2.3.x 兼容的版本 |
+| MindSpeed-LLM | 2.3.x |
+| bundled Megatron Core | 0.12.x；使用 MindSpeed-LLM 发行组合内的版本 |
+
+不要跨发行组合混装这些组件。当前实现仅支持单 NPU、`WORLD_SIZE=1`、
+TP/PP/DP/CP/EP=1、MCore only 和 `num_samples=1`，不代表完整多卡支持。
+模型/评测 YAML、checkpoint 与 tokenizer 的路径关系、支持的请求类型以及
+`torch.distributed.run` 启动命令，见
+[根 README 的“昇腾 NPU / MindSpeed Megatron 支持”章节](../../README.md#昇腾-npu--mindspeed-megatron-支持)。
+
+### Task and Feature Extras
+
+| Extra | Description | Dependencies |
+|-------|-------------|--------------|
+| `extended_tasks` | Extended evaluation tasks | langdetect, openai>1.87, tiktoken |
+| `multilingual` | Multilingual evaluation support | stanza, spacy[ja,ko,th], jieba, pyvi |
+| `math` | Mathematical reasoning tasks | latex2sympy2_extended==1.0.6 |
+
+### Storage and Logging Extras
+
+| Extra | Description | Dependencies |
+|-------|-------------|--------------|
+| `s3` | Upload results to S3 | s3fs |
+| `tensorboardX` | Upload results to TensorBoard | tensorboardX |
+| `wandb` | Log results to Weights & Biases | wandb |
+| `trackio` | Log results to Trackio | trackio |
+
+### Development Extras
+
+| Extra | Description | Dependencies |
+|-------|-------------|--------------|
+| `quality` | Code quality tools | ruff>=v0.11.0, pre-commit |
+| `tests` | Testing dependencies | pytest>=7.4.0, deepdiff |
+| `docs` | Documentation building | hf-doc-builder, watchdog |
+| `dev` | All development dependencies | Includes accelerate, quality, tests, multilingual, math, extended_tasks, vllm |
