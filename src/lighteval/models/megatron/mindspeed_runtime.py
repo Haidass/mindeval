@@ -2,24 +2,6 @@
 
 # Copyright (c) 2024 The HuggingFace Team
 
-# Permission is hereby granted, free of charge, to any person obtaining a copy
-# of this software and associated documentation files (the "Software"), to deal
-# in the Software without restriction, including without limitation the rights
-# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-# copies of the Software, and to permit persons to whom the Software is
-# furnished to do so, subject to the following conditions:
-
-# The above copyright notice and this permission notice shall be included in all
-# copies or substantial portions of the Software.
-
-# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-# SOFTWARE.
-
 import importlib
 import os
 import sys
@@ -109,9 +91,6 @@ class MindSpeedRuntime:
         config: MegatronModelConfig,
         bindings_loader: Callable[[], MindSpeedBindings] = _load_bindings,
     ) -> "MindSpeedRuntime":
-        if int(os.environ.get("WORLD_SIZE", "1")) != 1:
-            raise NotImplementedError("The LightEval Megatron backend currently requires WORLD_SIZE=1")
-
         tracker = Path(config.checkpoint_path) / "latest_checkpointed_iteration.txt"
         loaded_iteration = tracker.read_text().strip()
         expected_iteration = str(int(config.checkpoint_id.removeprefix("iter_")))
@@ -125,24 +104,18 @@ class MindSpeedRuntime:
             bindings.initialize_megatron(args_defaults={"no_load_rng": True, "no_load_optim": True})
 
         args = bindings.get_args()
-        parallel_sizes = (
-            args.world_size,
-            args.tensor_model_parallel_size,
-            args.pipeline_model_parallel_size,
-            args.data_parallel_size,
-            args.context_parallel_size,
-            args.expert_model_parallel_size,
-        )
-        if any(size != 1 for size in parallel_sizes):
+        launcher_world_size = int(os.environ.get("WORLD_SIZE", "1"))
+        if args.world_size != launcher_world_size:
             raise NotImplementedError(
-                "The LightEval Megatron backend currently requires world_size=1 and TP/PP/DP/CP/EP=1"
+                f"Megatron world_size {args.world_size} does not match launcher WORLD_SIZE {launcher_world_size}"
             )
+        if args.data_parallel_size <= 0:
+            raise NotImplementedError("Megatron data_parallel_size must be positive")
         if not args.use_mcore_models:
             raise NotImplementedError("The LightEval Megatron backend currently requires MCore")
 
-        provider = _load_provider(config.model_provider)
         model = bindings.from_pretrained(
-            model_provider=provider,
+            model_provider=_load_provider(config.model_provider),
             pretrained_model_name_or_path=config.checkpoint_path,
         )
         model.eval()
@@ -158,11 +131,7 @@ class MindSpeedRuntime:
             reset_attention_mask=False,
             eod_mask_loss=False,
         )
-        logits = self.model(
-            input_ids=input_ids,
-            position_ids=position_ids,
-            attention_mask=attention_mask,
-        )
+        logits = self.model(input_ids=input_ids, position_ids=position_ids, attention_mask=attention_mask)
         return logits[..., : len(self.tokenizer)]
 
     @torch.inference_mode()

@@ -20,7 +20,4 @@
 # OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 # SOFTWARE.
 
-from lighteval.models.megatron.megatron_config import MegatronModelConfig, MegatronRunConfig
-
-
-__all__ = ["MegatronModelConfig", "MegatronRunConfig"]
+"""Megatron backend integrations."""

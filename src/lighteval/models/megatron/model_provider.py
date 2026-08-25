@@ -35,13 +35,26 @@ def model_provider(pre_process: bool = True, post_process: bool = True):
         raise ValueError("sequence_parallel cannot be combined with KV cache.")
     if args.num_layers_per_virtual_pipeline_stage is not None:
         raise ValueError("Inference does not support virtual pipeline parallelism.")
-    if not isinstance(args.spec, (list, tuple)) or len(args.spec) != 2:
-        raise ValueError("Megatron inference requires an explicit --spec with two values: module and symbol.")
+    if args.spec is not None and (not isinstance(args.spec, (list, tuple)) or len(args.spec) != 2):
+        raise ValueError("When provided, --spec must contain two values: module and symbol.")
 
     config = core_transformer_config_from_args(args)
-    transformer_layer_spec = import_module(args.spec)
-    if transformer_layer_spec is None:
-        raise ImportError(f"Could not import transformer layer spec {args.spec!r}.")
+    if args.spec is None:
+        from megatron.core.models.gpt.gpt_layer_specs import (
+            get_gpt_layer_local_spec,
+            get_gpt_layer_with_transformer_engine_spec,
+        )
+
+        get_default_layer_spec = (
+            get_gpt_layer_with_transformer_engine_spec
+            if args.transformer_impl == "transformer_engine"
+            else get_gpt_layer_local_spec
+        )
+        transformer_layer_spec = get_default_layer_spec(args.num_experts, args.moe_grouped_gemm)
+    else:
+        transformer_layer_spec = import_module(args.spec)
+        if transformer_layer_spec is None:
+            raise ImportError(f"Could not import transformer layer spec {args.spec!r}.")
 
     return GPTModelInfer(
         config=config,

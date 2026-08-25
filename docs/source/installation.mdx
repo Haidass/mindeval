@@ -43,12 +43,11 @@ Lighteval provides several optional dependency groups that you can install based
 | `quantization` | Evaluate quantized models | bitsandbytes>=0.41.0, auto-gptq>=0.4.2 |
 | `adapters` | Evaluate adapter models (PEFT, Delta) | peft==0.3.0 |
 | `nanotron` | Evaluate Nanotron models | nanotron, tensorboardX |
-| `megatron` | 通过 MindSpeed-LLM 评测原生 Megatron checkpoint | numpy==1.26.0 |
+| `megatron` | 通过 MindSpeed-LLM 评测原生 Megatron checkpoint | numpy==1.26.0, matplotlib>=3.8 |
 
 ### 昇腾 NPU / MindSpeed Megatron
 
-Megatron 后端是 `cerottas/lighteval_mindspeed` fork 面向昇腾 NPU 的源码功能，
-应从源码安装：
+Megatron 后端是 `cerottas/lighteval_mindspeed` 中面向昇腾 NPU 的源码功能：
 
 ```bash
 git clone https://github.com/cerottas/lighteval_mindspeed.git
@@ -56,25 +55,10 @@ cd lighteval_mindspeed
 pip install -e ".[megatron]"
 ```
 
-`megatron` extra 的真实作用仅是锁定 `numpy==1.26.0`。它不会安装 CANN、
-PyTorch/torch-npu、MindSpeed Core、MindSpeed-LLM，也不会安装 MindSpeed-LLM
-bundled 的 Megatron Core。因此，干净机器不能仅执行这一条 pip 命令就开始
-NPU 评测；必须先按匹配的兼容性矩阵准备外部运行栈。
-
-| 组件 | 支持版本或匹配关系 |
-|------|--------------------|
-| CANN | 使用与 torch-npu、MindSpeed 发行组合匹配的版本 |
-| PyTorch | 使用与所选 torch-npu 匹配的版本 |
-| torch-npu | 同时匹配 PyTorch 与 CANN |
-| MindSpeed Core | 使用与所选 MindSpeed-LLM 2.3.x 兼容的版本 |
-| MindSpeed-LLM | 2.3.x |
-| bundled Megatron Core | 0.12.x；使用 MindSpeed-LLM 发行组合内的版本 |
-
-不要跨发行组合混装这些组件。当前实现仅支持单 NPU、`WORLD_SIZE=1`、
-TP/PP/DP/CP/EP=1、MCore only 和 `num_samples=1`，不代表完整多卡支持。
-模型/评测 YAML、checkpoint 与 tokenizer 的路径关系、支持的请求类型以及
-`torch.distributed.run` 启动命令，见
-[根 README 的“昇腾 NPU / MindSpeed Megatron 支持”章节](../../README.md#昇腾-npu--mindspeed-megatron-支持)。
+`megatron` extra 只增加 `numpy==1.26.0` 和画趋势图所需的
+`matplotlib>=3.8`。CANN、PyTorch/torch-npu、MindSpeed 和 Megatron
+运行栈需要提前按兼容版本安装。checkpoint 根目录格式、配置和运行命令见
+[根 README](../../README.md)。
 
 ### Task and Feature Extras
 

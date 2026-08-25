@@ -25,7 +25,7 @@ import logging
 import os
 import re
 import time
-from dataclasses import asdict, is_dataclass
+from dataclasses import asdict, dataclass, is_dataclass
 from datetime import datetime
 from enum import Enum
 from io import BytesIO
@@ -56,6 +56,14 @@ try:
     from fsspec import url_to_fs
 except ImportError:
     from fsspec.core import url_to_fs
+
+
+@dataclass(frozen=True)
+class SavedEvaluationArtifacts:
+    """Exact artifacts written by one tracker save operation."""
+
+    result_json: str
+    details: tuple[str, ...]
 
 
 class EnhancedJSONEncoder(json.JSONEncoder):
@@ -151,6 +159,7 @@ class EvaluationTracker:
         public: bool = False,
         nanotron_run_info: "GeneralArgs" = None,
         use_wandb: bool = False,
+        config_metadata: dict[str, object] | None = None,
     ) -> None:
         """Creates all the necessary loggers for evaluation tracking."""
         self.details_logger = DetailsLogger()
@@ -177,6 +186,7 @@ class EvaluationTracker:
         self.tensorboard_metric_prefix = tensorboard_metric_prefix
         self.nanotron_run_info = nanotron_run_info
         self.results_path_template = results_path_template
+        self.config_metadata = config_metadata
 
         self.public = public
 
@@ -216,6 +226,8 @@ class EvaluationTracker:
         config_general["model_config"] = config_general["model_config"].model_dump(
             exclude={"api_key", "inference_server_auth"}
         )
+        if self.config_metadata is not None:
+            config_general.update(self.config_metadata)
         results = {
             "config_general": config_general,
             "results": self.metrics_logger.metric_aggregated,
@@ -248,7 +260,7 @@ class EvaluationTracker:
             pprint(model_response.input)
             pprint(metrics)
 
-    def save(self) -> None:
+    def save(self) -> SavedEvaluationArtifacts:
         """Saves the experiment information and results to files, and to the hub if requested."""
         logger.info("Saving experiment tracker")
         date_id = datetime.now().isoformat().replace(":", "-")
@@ -271,10 +283,11 @@ class EvaluationTracker:
             details_datasets[task_name] = dataset
 
         # We save results at every case
-        self.save_results(date_id, results_dict)
+        result_json = self.save_results(date_id, results_dict)
 
+        detail_paths: tuple[str, ...] = ()
         if self.should_save_details:
-            self.save_details(date_id, details_datasets)
+            detail_paths = self.save_details(date_id, details_datasets)
 
         if self.should_push_to_hub:
             self.push_to_hub(
@@ -294,6 +307,8 @@ class EvaluationTracker:
                 results=self.metrics_logger.metric_aggregated, details=self.details_logger.compiled_details
             )
 
+        return SavedEvaluationArtifacts(result_json=result_json, details=detail_paths)
+
     def push_to_wandb(self, results_dict: dict, details_datasets: dict) -> None:
         # reformat the results key to replace ':' with '/'
         results_dict = {k.replace(":", "/"): v for k, v in results_dict["results"].items()}
@@ -303,7 +318,14 @@ class EvaluationTracker:
         )
         self.wandb_run.finish()
 
-    def save_results(self, date_id: str, results_dict: dict):
+    def _saved_artifact_path(self, path: Path) -> str:
+        protocol = self.fs.protocol
+        protocols = (protocol,) if isinstance(protocol, str) else protocol
+        if "file" in protocols or "local" in protocols:
+            return str(path.resolve())
+        return self.fs.unstrip_protocol(str(path))
+
+    def save_results(self, date_id: str, results_dict: dict) -> str:
         if self.results_path_template is not None:
             org_model_parts = self.general_config_logger.model_name.split("/")
             org = org_model_parts[0] if len(org_model_parts) >= 2 else ""
@@ -317,6 +339,7 @@ class EvaluationTracker:
         logger.info(f"Saving results to {output_results_file}")
         with self.fs.open(output_results_file, "w") as f:
             f.write(json.dumps(results_dict, cls=EnhancedJSONEncoder, indent=2, ensure_ascii=False))
+        return self._saved_artifact_path(output_results_file)
 
     def _get_details_sub_folder(self, date_id: str):
         output_dir_details = Path(self.output_dir) / "details" / self.general_config_logger.model_name.strip("/")
@@ -355,14 +378,18 @@ class EvaluationTracker:
                 )
         return details_datasets
 
-    def save_details(self, date_id: str, details_datasets: dict[str, Dataset]):
+    def save_details(self, date_id: str, details_datasets: dict[str, Dataset]) -> tuple[str, ...]:
         output_dir_details_sub_folder = self._get_details_sub_folder(date_id)
         self.fs.mkdirs(output_dir_details_sub_folder, exist_ok=True)
         logger.info(f"Saving details to {output_dir_details_sub_folder}")
-        for task_name, dataset in details_datasets.items():
+        saved_paths = []
+        for task_name in sorted(details_datasets):
+            dataset = details_datasets[task_name]
             output_file_details = output_dir_details_sub_folder / f"details_{task_name}_{date_id}.parquet"
             with self.fs.open(str(output_file_details), "wb") as f:
                 dataset.to_parquet(f)
+            saved_paths.append(self._saved_artifact_path(output_file_details))
+        return tuple(saved_paths)
 
     def generate_final_dict(self) -> dict:
         """Aggregates and returns all the logger's experiment information in a dictionary.
