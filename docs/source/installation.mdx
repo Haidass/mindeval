@@ -43,22 +43,6 @@ Lighteval provides several optional dependency groups that you can install based
 | `quantization` | Evaluate quantized models | bitsandbytes>=0.41.0, auto-gptq>=0.4.2 |
 | `adapters` | Evaluate adapter models (PEFT, Delta) | peft==0.3.0 |
 | `nanotron` | Evaluate Nanotron models | nanotron, tensorboardX |
-| `megatron` | 通过 MindSpeed-LLM 评测原生 Megatron checkpoint | numpy==1.26.0, matplotlib>=3.8 |
-
-### 昇腾 NPU / MindSpeed Megatron
-
-Megatron 后端是 `cerottas/lighteval_mindspeed` 中面向昇腾 NPU 的源码功能：
-
-```bash
-git clone https://github.com/cerottas/lighteval_mindspeed.git
-cd lighteval_mindspeed
-pip install -e ".[megatron]"
-```
-
-`megatron` extra 只增加 `numpy==1.26.0` 和画趋势图所需的
-`matplotlib>=3.8`。CANN、PyTorch/torch-npu、MindSpeed 和 Megatron
-运行栈需要提前按兼容版本安装。checkpoint 根目录格式、配置和运行命令见
-[根 README](../../README.md)。
 
 ### Task and Feature Extras
 
