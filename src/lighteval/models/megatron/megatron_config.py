@@ -2,26 +2,8 @@
 
 # Copyright (c) 2024 The HuggingFace Team
 
-# Permission is hereby granted, free of charge, to any person obtaining a copy
-# of this software and associated documentation files (the "Software"), to deal
-# in the Software without restriction, including without limitation the rights
-# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-# copies of the Software, and to permit persons to whom the Software is
-# furnished to do so, subject to the following conditions:
-
-# The above copyright notice and this permission notice shall be included in all
-# copies or substantial portions of the Software.
-
-# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-# SOFTWARE.
-
 import yaml
-from pydantic import BaseModel, Field, PositiveInt
+from pydantic import BaseModel, ConfigDict, Field, PositiveInt
 
 from lighteval.models.abstract_model import ModelConfig
 
@@ -29,7 +11,31 @@ from lighteval.models.abstract_model import ModelConfig
 DEFAULT_PROVIDER = "lighteval.models.megatron.model_provider:model_provider"
 
 
+class MegatronCheckpointConfig(BaseModel, extra="forbid"):
+    model_provider: str = DEFAULT_PROVIDER
+    megatron_argv: list[str] = Field(default_factory=list)
+
+    @classmethod
+    def from_path(cls, path: str) -> "MegatronCheckpointConfig":
+        with open(path) as handle:
+            return cls(**yaml.safe_load(handle)["model_parameters"])
+
+
+class MegatronEvaluationParameters(BaseModel, extra="forbid"):
+    batch_size: PositiveInt | None = None
+    max_length: PositiveInt = 4096
+    max_gen_toks: PositiveInt = 256
+    add_special_tokens: bool = False
+    skip_special_tokens: bool = True
+    pairwise_tokenization: bool = False
+    move_trailing_context_space: bool = True
+    override_chat_template: bool | None = None
+    use_kv_cache: bool = True
+
+
 class MegatronModelConfig(ModelConfig):
+    model_config = ConfigDict(extra="ignore")
+
     model_name: str
     checkpoint_path: str
     checkpoint_id: str
@@ -70,6 +76,7 @@ class MegatronTasksConfig(BaseModel, extra="forbid"):
 
 
 class MegatronRunConfig(BaseModel, extra="forbid"):
+    model_parameters: MegatronEvaluationParameters
     logging: MegatronLoggingConfig
     tasks: MegatronTasksConfig
     remove_reasoning_tags: bool = True

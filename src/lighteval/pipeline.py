@@ -270,6 +270,8 @@ class Pipeline:
             return self.accelerator.is_main_process
         if self.parallel_context:
             return dist.get_rank(self.parallel_context.world_pg) == 0
+        if self.launcher_type == ParallelismManager.MEGATRON:
+            return os.environ.get("RANK", "0") == "0"
         return True
 
     def evaluate(self):
@@ -430,7 +432,8 @@ class Pipeline:
     def save_and_push_results(self):
         logger.info("--- SAVING AND PUSHING RESULTS ---")
         if self.is_main_process():
-            self.evaluation_tracker.save()
+            return self.evaluation_tracker.save()
+        return None
 
     def _init_final_dict(self):
         if self.is_main_process():

@@ -103,7 +103,7 @@ nanotron = [
   "nanotron",
   "tensorboardX"
 ]
-megatron = ["numpy==1.26.0"]
+megatron = ["numpy==1.26.0", "matplotlib>=3.8"]
 tensorboardX = ["tensorboardX"]
 vllm = ["vllm>=0.11.0", "ray", "more_itertools"]
 sglang = ["sglang"]

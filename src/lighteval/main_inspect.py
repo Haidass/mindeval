@@ -20,10 +20,12 @@
 # OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 # SOFTWARE.
 
+from __future__ import annotations
+
 import logging
 from collections import defaultdict
 from datetime import datetime
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 import requests
 from huggingface_hub import HfApi
@@ -37,11 +39,12 @@ from pytablewriter import MarkdownTableWriter
 from typer import Argument, Option
 from typing_extensions import Annotated
 
-from lighteval.models.abstract_model import InspectAIModelConfig
-from lighteval.tasks.lighteval_task import LightevalTaskConfig
-
 
 logger = logging.getLogger(__name__)
+
+
+if TYPE_CHECKING:
+    from lighteval.tasks.lighteval_task import LightevalTaskConfig
 
 
 @task
@@ -433,6 +436,7 @@ def eval(  # noqa C901
         ),
     ] = False,
 ):
+    from lighteval.models.abstract_model import InspectAIModelConfig
     from lighteval.tasks.registry import Registry
 
     registry = Registry(tasks=tasks, custom_tasks=None, load_multilingual=False)

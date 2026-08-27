@@ -43,7 +43,6 @@ from lighteval.cli_args import (
     save_details,
     tasks,
 )
-from lighteval.models.custom.custom_model import CustomModelConfig
 
 
 app = typer.Typer()
@@ -80,6 +79,7 @@ def custom(
         dict: Evaluation results containing metrics and scores for all tasks
     """
     from lighteval.logging.evaluation_tracker import EvaluationTracker
+    from lighteval.models.custom.custom_model import CustomModelConfig
     from lighteval.pipeline import ParallelismManager, Pipeline, PipelineParameters
 
     evaluation_tracker = EvaluationTracker(

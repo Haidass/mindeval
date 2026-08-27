@@ -30,7 +30,7 @@ import pytest
 from datasets import Dataset
 from huggingface_hub import HfApi
 
-from lighteval.logging.evaluation_tracker import EvaluationTracker
+from lighteval.logging.evaluation_tracker import EvaluationTracker, SavedEvaluationArtifacts
 from lighteval.logging.info_loggers import DetailsLogger
 
 # ruff: noqa
@@ -83,6 +83,32 @@ def mock_datetime(monkeypatch):
 
 
 class TestLogging:
+    def test_save_returns_exact_artifact_paths(self, mock_evaluation_tracker: EvaluationTracker):
+        artifacts = mock_evaluation_tracker.save()
+
+        assert isinstance(artifacts, SavedEvaluationArtifacts)
+        assert Path(artifacts.result_json).is_file()
+        assert Path(artifacts.result_json).is_absolute()
+        assert artifacts.details == ()
+
+    def test_config_metadata_is_merged_into_general_results(self, tmp_path):
+        tracker = EvaluationTracker(
+            output_dir=str(tmp_path),
+            save_details=False,
+            config_metadata={"megatron_audit": {"source_checkpoint_path": "/srv/root/iter_0000042"}},
+        )
+        tracker.general_config_logger.model_name = "test_model"
+        from lighteval.models.dummy.dummy_model import DummyModelConfig
+
+        tracker.general_config_logger.log_model_info(model_config=DummyModelConfig(model_name="test_model"))
+
+        assert tracker.results["config_general"]["megatron_audit"] == {
+            "source_checkpoint_path": "/srv/root/iter_0000042"
+        }
+
+    def test_default_tracker_does_not_add_config_metadata_key(self, mock_evaluation_tracker):
+        assert "megatron_audit" not in mock_evaluation_tracker.results["config_general"]
+
     def test_results_logging(self, mock_evaluation_tracker: EvaluationTracker):
         task_metrics = {
             "task1": {"accuracy": 0.8, "f1": 0.75},
